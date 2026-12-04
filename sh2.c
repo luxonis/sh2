@@ -13,6 +13,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Changed by Luxonis in 2026: the control and input handlers stop at a report
+ * that the payload cuts short.
  */
 
 /**
@@ -307,6 +310,7 @@ struct sh2_s {
     uint32_t execBadPayload;
     uint32_t emptyPayloads;
     uint32_t unknownReportIds;
+    uint32_t shortReports;
 
 };
 
@@ -579,6 +583,11 @@ static void sensorhubControlHdlr(void *cookie, uint8_t *payload, uint16_t len, u
             pSh2->unknownReportIds++;
             return;
         }
+        else if (cursor + reportLen > len) {
+            // A report that the payload cuts short
+            pSh2->shortReports++;
+            return;
+        }
         else {
             // Check for unsolicited initialize response
             if (reportId == SENSORHUB_COMMAND_RESP) {
@@ -703,6 +712,11 @@ static void sensorhubInputHdlr(sh2_t *pSh2, uint8_t *payload, uint16_t len, uint
             pSh2->unknownReportIds++;
             return;
         }
+        else if (cursor + reportLen > len) {
+            // A report that the payload cuts short
+            pSh2->shortReports++;
+            return;
+        }
         else {
             if (reportId == SENSORHUB_BASE_TIMESTAMP_REF) {
                 const BaseTimestampRef_t *rpt = (const BaseTimestampRef_t *)(payload+cursor);
@@ -762,7 +776,7 @@ static void sensorhubInputGyroRvHdlr(void *cookie, uint8_t *payload, uint16_t le
     uint8_t reportId = SH2_GYRO_INTEGRATED_RV;
     uint8_t reportLen = getReportLen(reportId);
 
-    while (cursor < len) {
+    while (cursor + reportLen <= len) {
         event.timestamp_uS = timestamp;
         event.reportId = reportId;
         memcpy(event.report, payload+cursor, reportLen);

@@ -13,6 +13,9 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Changed by Luxonis in 2026: rxAssemble checks a fragment's channel before it
+ * reads that channel's sequence number.
  */
 
 /*
@@ -198,13 +201,6 @@ static void rxAssemble(shtp_t *pShtp, uint8_t *in, uint16_t len, uint32_t t_us)
     chan = in[2];
     seq = in[3];
 
-    if (seq != pShtp->chan[chan].nextInSeq){
-        if (pShtp->eventCallback) {
-            pShtp->eventCallback(pShtp->eventCookie,
-                                 SHTP_BAD_SN);
-        }
-    }
-    
     if (payloadLen < SHTP_HDR_LEN) {
         pShtp->rxShortFragments++;
         if (pShtp->eventCallback) {
@@ -223,6 +219,13 @@ static void rxAssemble(shtp_t *pShtp, uint8_t *in, uint16_t len, uint32_t t_us)
         return;
     }
 
+    if (seq != pShtp->chan[chan].nextInSeq){
+        if (pShtp->eventCallback) {
+            pShtp->eventCallback(pShtp->eventCookie,
+                                 SHTP_BAD_SN);
+        }
+    }
+    
     // Discard earlier assembly in progress if the received data doesn't match it.
     if (pShtp->inRemaining) {
         // Check this against previously received data.
